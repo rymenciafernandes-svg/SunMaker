@@ -11,7 +11,24 @@ export const NODE_TYPES = {
   approval: { title: 'Solicitar aprovação', kicker: 'REVISAR', description: 'Revisão humana de proposta', params: {} },
   pdf: { title: 'Gerar relatório PDF', kicker: 'RELATÓRIO', description: 'Salvar resumo comercial', params: {} },
   email: { title: 'Enviar e-mail', kicker: 'NOTIFICAR', description: 'Notificar destinatário autorizado', params: {recipient:''} },
+  webhook: {title:'Receber Webhook',kicker:'GATILHO',description:'Receber evento externo autenticado',params:{event:'product.updated'}},
+  import_file: {title:'Novo Arquivo Importado',kicker:'GATILHO',description:'Reagir a uma importação',params:{format:'csv'}},
+  wait: {title:'Aguardar',kicker:'CONTROLE',description:'Pausar execução com segurança',params:{minutes:'5'}},
+  foreach: {title:'Repetir para Cada Produto',kicker:'LOOP',description:'Processar cada produto',params:{limit:'100'}},
+  advanced_filter: {title:'Filtro Avançado',kicker:'FILTRAR',description:'Combinar regras comerciais',params:{metric:'margin',operator:'lt',value:'30',join:'and'}},
+  merge: {title:'Unir Caminhos',kicker:'UNIR',description:'Consolidar caminhos',params:{strategy:'all'}},
+  variable: {title:'Criar Variável',kicker:'DADOS',description:'Armazenar valor temporário',params:{name:'resultado',value:'0'}},
+  formula: {title:'Fórmula Personalizada',kicker:'CÁLCULO',description:'Calcular expressão segura',params:{expression:'price - cost'}},
+  compare_reports: {title:'Comparar Relatórios',kicker:'ANALISAR',description:'Comparar duas importações',params:{field:'cost'}},
+  group_data: {title:'Agrupar Dados',kicker:'DADOS',description:'Resumir produtos por grupo',params:{field:'category'}},
+  excel: {title:'Gerar Excel',kicker:'EXPORTAR',description:'Exportar resultado em planilha',params:{filename:'relatorio'}},
+  whatsapp: {title:'Enviar WhatsApp',kicker:'NOTIFICAR',description:'Notificação por integração oficial',params:{recipient:''}},
+  storage: {title:'Salvar no Armazenamento',kicker:'ARQUIVAR',description:'Salvar arquivo privado da empresa',params:{folder:'studio'}},
+  confirm: {title:'Solicitar Confirmação',kicker:'APROVAR',description:'Aguardar responsável autorizado',params:{message:'Confirmar continuidade?'}},
+  catch_error: {title:'Tratar Erro',kicker:'ERRO',description:'Gerenciar falhas do fluxo',params:{strategy:'notify'}},
 };
+export const V3_NODE_TYPES = ['webhook','import_file','wait','foreach','advanced_filter','merge','variable','formula','compare_reports','group_data','excel','whatsapp','storage','confirm','catch_error'];
+export const isV3Draft = graph => (graph?.nodes||[]).some(n=>V3_NODE_TYPES.includes(n.type));
 export const QUESTIONS = {
   below: 'Quantos produtos estão abaixo da margem alvo?',
   loss: 'Quantos produtos estão com prejuízo?',
@@ -71,6 +88,7 @@ export function validateDraft(draft) {
   if(!['markup','margin'].includes(draft.mode)||!(draft.interval_minutes in INTERVALS))throw Error('Modo ou intervalo inválido.');
   const s=draft.graph.schedule;if(s&&(!['interval','daily','import'].includes(s.kind)||(s.kind==='daily'&&(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s.time)||!(s.zone in ZONES)))))throw Error('Horário ou gatilho inválido.');
   const parse=(v,min,max,inclusive=true)=>{const n=String(v??'').trim()===''?NaN:Number(v);if(!Number.isFinite(n)||n<min||(inclusive?n>max:n>=max))throw Error('Valor inválido nos parâmetros do bloco.');return n;};
+  if(isV3Draft(draft.graph)) throw Error('Blocos V3 em preparação: a execução e o salvamento serão liberados após a migração do motor no Supabase.');
   for(const n of orderedNodes(draft.graph)) {
     if(!NODE_TYPES[n.type]||!n.title.trim()||n.title.length>100)throw Error('Revise o título do bloco.');
     if(['radar','question'].includes(n.type))parse(n.params.target,0,100,false);
