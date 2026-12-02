@@ -15,7 +15,7 @@ export const NODE_TYPES = {
   import_file: {title:'Novo Arquivo Importado',kicker:'GATILHO',description:'Reagir a uma importação',params:{format:'csv'}},
   wait: {title:'Aguardar',kicker:'CONTROLE',description:'Pausar execução com segurança',params:{minutes:'5'}},
   foreach: {title:'Repetir para Cada Produto',kicker:'LOOP',description:'Processar cada produto',params:{limit:'100'}},
-  advanced_filter: {title:'Filtro Avançado',kicker:'FILTRAR',description:'Combinar regras comerciais',params:{metric:'margin',operator:'lt',value:'30',join:'and'}},
+  advanced_filter: {title:'Filtro Avançado',kicker:'FILTRAR',description:'Combinar regras comerciais',params:{metric:'margin',operator:'lt',value:'30',join:'and',metric2:'cost',operator2:'gt',value2:'0'}},
   merge: {title:'Unir Caminhos',kicker:'UNIR',description:'Consolidar caminhos',params:{strategy:'all'}},
   variable: {title:'Criar Variável',kicker:'DADOS',description:'Armazenar valor temporário',params:{name:'resultado',value:'0'}},
   formula: {title:'Fórmula Personalizada',kicker:'CÁLCULO',description:'Calcular expressão segura',params:{expression:'price - cost'}},
@@ -28,7 +28,8 @@ export const NODE_TYPES = {
   catch_error: {title:'Tratar Erro',kicker:'ERRO',description:'Gerenciar falhas do fluxo',params:{strategy:'notify'}},
 };
 export const V3_NODE_TYPES = ['webhook','import_file','wait','foreach','advanced_filter','merge','variable','formula','compare_reports','group_data','excel','whatsapp','storage','confirm','catch_error'];
-export const isV3Draft = graph => (graph?.nodes||[]).some(n=>V3_NODE_TYPES.includes(n.type));
+export const V3_ENABLED_TYPES = ['variable','formula','advanced_filter'];
+export const isV3Draft = graph => (graph?.nodes||[]).some(n=>V3_NODE_TYPES.includes(n.type) && !V3_ENABLED_TYPES.includes(n.type));
 export const QUESTIONS = {
   below: 'Quantos produtos estão abaixo da margem alvo?',
   loss: 'Quantos produtos estão com prejuízo?',
@@ -88,7 +89,7 @@ export function validateDraft(draft) {
   if(!['markup','margin'].includes(draft.mode)||!(draft.interval_minutes in INTERVALS))throw Error('Modo ou intervalo inválido.');
   const s=draft.graph.schedule;if(s&&(!['interval','daily','import'].includes(s.kind)||(s.kind==='daily'&&(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s.time)||!(s.zone in ZONES)))))throw Error('Horário ou gatilho inválido.');
   const parse=(v,min,max,inclusive=true)=>{const n=String(v??'').trim()===''?NaN:Number(v);if(!Number.isFinite(n)||n<min||(inclusive?n>max:n>=max))throw Error('Valor inválido nos parâmetros do bloco.');return n;};
-  if(isV3Draft(draft.graph)) throw Error('Blocos V3 em preparação: a execução e o salvamento serão liberados após a migração do motor no Supabase.');
+  if(isV3Draft(draft.graph)) throw Error('Este fluxo contém blocos V3 ainda não liberados para execução.');
   for(const n of orderedNodes(draft.graph)) {
     if(!NODE_TYPES[n.type]||!n.title.trim()||n.title.length>100)throw Error('Revise o título do bloco.');
     if(['radar','question'].includes(n.type))parse(n.params.target,0,100,false);
@@ -99,6 +100,9 @@ export function validateDraft(draft) {
     if(n.type==='compare')parse(n.params.increase,0,1000);
     if(n.type==='task'&&String(n.params.owner||'').length>100)throw Error('Responsável inválido.');
     if(n.type==='email'&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n.params.recipient)||n.params.recipient.length>254))throw Error('Informe um e-mail válido.');
+    if(n.type==='variable'&&(!/^[a-z][a-z0-9_]{0,30}$/.test(n.params.name||'')||!Number.isFinite(Number(n.params.value))||Math.abs(Number(n.params.value))>1e12))throw Error('Variável inválida: nome minúsculo e valor numérico.');
+    if(n.type==='formula'&&!['price - cost','price + cost','(price - cost) / price * 100'].includes(n.params.expression))throw Error('Selecione uma fórmula permitida.');
+    if(n.type==='advanced_filter'){for(const suffix of ['','2']){if(!['margin','cost','stock','price','computedValue'].includes(n.params['metric'+suffix])||!['lt','lte','gt','gte'].includes(n.params['operator'+suffix]))throw Error('Filtro avançado inválido.');parse(n.params['value'+suffix],-1e12,1e12);}if(!['and','or'].includes(n.params.join))throw Error('Selecione E ou OU.');}
   }
   return true;
 }
