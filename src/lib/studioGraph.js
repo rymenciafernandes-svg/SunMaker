@@ -43,7 +43,7 @@ export function template(mode='markup') {
 }
 export function orderedNodes(graph) {
   const nodes=graph.nodes, edges=graph.edges;
-  if(!nodes.length||nodes.length>12||edges.length!==nodes.length-1) throw Error('Conecte de 1 a 12 blocos em sequência.');
+  if(!nodes.length||nodes.length>30||edges.length!==nodes.length-1) throw Error('Conecte de 1 a 30 blocos em sequência.');
   const ids=new Set(nodes.map(n=>n.id)); const out=new Map(), into=new Set();
   if(ids.size!==nodes.length) throw Error('Blocos duplicados.');
   for(const e of edges){const port=e.port||'next',list=out.get(e.source)||[],decision=nodes.find(n=>n.id===e.source)?.type==='decision';if(!ids.has(e.source)||!ids.has(e.target)||e.source===e.target||into.has(e.target)||list.some(x=>(x.port||'next')===port)||(decision?!['yes','no'].includes(port):port!=='next'))throw Error('Cada bloco aceita uma entrada e cada saída uma conexão.');out.set(e.source,[...list,e]);into.add(e.target);}
